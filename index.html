@@ -1,0 +1,668 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>AcceloReader</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:ital,wght@0,400;0,700;1,400&family=Lexend:wght@400;700&family=Roboto:wght@400;700&display=swap" rel="stylesheet">
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg: #0d0d0d;
+      --surface: #141414;
+      --border: #2a2a2a;
+      --text: #f0ede8;
+      --muted: #555;
+      --accent: #e24b4a;
+      --accent-hover: #c93d3c;
+      --accent-dim: rgba(226,75,74,0.15);
+      --btn-bg: #1e1e1e;
+      --btn-hover: #2a2a2a;
+      --green: #3aaa6e;
+      --font-display: 'Courier New', Courier, monospace;
+    }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'Courier New', Courier, monospace;
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 2rem 1rem;
+    }
+
+    .app { width: 100%; max-width: 740px; }
+
+    /* ── Header ── */
+    .header { margin-bottom: 2rem; }
+    .header h1 {
+      font-size: 26px;
+      font-weight: 700;
+      letter-spacing: -0.5px;
+      color: var(--text);
+      line-height: 1;
+    }
+    .header h1 span { color: var(--accent); }
+    .header p {
+      font-size: 11px;
+      color: var(--muted);
+      letter-spacing: 0.14em;
+      margin-top: 5px;
+      text-transform: uppercase;
+    }
+
+    /* ── Stage ── */
+    #stage {
+      background: #080808;
+      border: 0.5px solid var(--border);
+      border-radius: 14px;
+      height: 240px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+      overflow: hidden;
+      margin-bottom: 1.75rem;
+    }
+
+    #word-display {
+      font-size: 56px;
+      font-weight: 700;
+      color: #f0ede8;
+      text-align: center;
+      font-family: var(--font-display);
+      user-select: none;
+      line-height: 1.1;
+      padding: 0 2rem;
+      word-break: break-word;
+      max-width: 100%;
+      transition: font-family 0.2s;
+    }
+    #word-display .hl { color: var(--accent); }
+
+    #idle-msg { font-size: 13px; color: var(--muted); letter-spacing: 0.15em; }
+
+    #wpm-badge {
+      position: absolute; top: 14px; left: 18px;
+      font-size: 11px; color: var(--muted); letter-spacing: 0.1em;
+      font-family: 'Courier New', monospace;
+    }
+    #accel-indicator {
+      position: absolute; top: 14px; left: 18px;
+      font-size: 11px; color: var(--green); letter-spacing: 0.08em;
+      font-family: 'Courier New', monospace;
+      display: none;
+    }
+    #counter {
+      position: absolute; top: 14px; right: 18px;
+      font-size: 11px; color: var(--muted); letter-spacing: 0.06em;
+      font-family: 'Courier New', monospace;
+    }
+    #focus-guide {
+      position: absolute; top: 0; height: 100%; width: 2px;
+      background: rgba(226,75,74,0.10); pointer-events: none;
+    }
+    #progress-bar {
+      position: absolute; bottom: 0; left: 0;
+      height: 3px; background: var(--accent); width: 0%;
+      transition: width 0.1s linear;
+      border-radius: 0 2px 2px 0;
+    }
+    #accel-bar {
+      position: absolute; bottom: 3px; left: 0;
+      height: 2px; background: var(--green); width: 0%;
+      transition: width 0.3s linear;
+      border-radius: 0 2px 2px 0;
+      opacity: 0;
+    }
+
+    /* ── Controls ── */
+    .controls { display: flex; flex-direction: column; gap: 13px; }
+
+    .control-row { display: flex; align-items: center; gap: 14px; }
+
+    .lbl {
+      font-size: 11px; color: var(--muted);
+      letter-spacing: 0.12em; min-width: 108px;
+      text-transform: uppercase;
+      font-family: 'Courier New', monospace;
+    }
+    .val {
+      font-size: 12px; font-weight: 700; min-width: 80px;
+      text-align: right; letter-spacing: 0.06em; color: var(--text);
+      font-family: 'Courier New', monospace;
+    }
+
+    input[type="range"] {
+      flex: 1; -webkit-appearance: none; appearance: none;
+      height: 4px; background: var(--border);
+      border-radius: 2px; outline: none; cursor: pointer;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none; width: 16px; height: 16px;
+      border-radius: 50%; background: var(--accent);
+      cursor: pointer; transition: transform 0.1s;
+    }
+    input[type="range"]::-webkit-slider-thumb:hover { transform: scale(1.2); }
+    input[type="range"]::-moz-range-thumb {
+      width: 16px; height: 16px; border-radius: 50%;
+      background: var(--accent); cursor: pointer; border: none;
+    }
+    input[type="range"].green-thumb::-webkit-slider-thumb { background: var(--green); }
+    input[type="range"].green-thumb::-moz-range-thumb { background: var(--green); }
+
+    /* ── Acceleration panel ── */
+    .accel-toggle-row {
+      display: flex; align-items: center; gap: 14px;
+    }
+    .toggle-wrap {
+      display: flex; align-items: center; gap: 10px; flex: 1;
+    }
+    .switch {
+      position: relative; width: 38px; height: 20px; flex-shrink: 0;
+    }
+    .switch input { opacity: 0; width: 0; height: 0; }
+    .slider-sw {
+      position: absolute; inset: 0; cursor: pointer;
+      background: var(--border); border-radius: 20px;
+      transition: background 0.2s;
+    }
+    .slider-sw::before {
+      content: ''; position: absolute;
+      width: 14px; height: 14px; border-radius: 50%;
+      background: #888; bottom: 3px; left: 3px;
+      transition: transform 0.2s, background 0.2s;
+    }
+    .switch input:checked + .slider-sw { background: rgba(58,170,110,0.25); }
+    .switch input:checked + .slider-sw::before {
+      transform: translateX(18px); background: var(--green);
+    }
+    .toggle-label {
+      font-size: 11px; color: var(--muted);
+      letter-spacing: 0.12em; text-transform: uppercase;
+      font-family: 'Courier New', monospace;
+    }
+    .toggle-label.on { color: var(--green); }
+
+    .accel-panel {
+      display: none; flex-direction: column; gap: 10px;
+      background: rgba(58,170,110,0.04);
+      border: 0.5px solid rgba(58,170,110,0.2);
+      border-radius: 10px; padding: 12px 14px;
+    }
+    .accel-panel.visible { display: flex; }
+
+    .accel-row { display: flex; align-items: center; gap: 14px; }
+    .accel-lbl {
+      font-size: 11px; color: #3aaa6e99;
+      letter-spacing: 0.1em; min-width: 108px;
+      text-transform: uppercase; font-family: 'Courier New', monospace;
+    }
+    .accel-val {
+      font-size: 12px; font-weight: 700; min-width: 80px;
+      text-align: right; color: var(--green);
+      font-family: 'Courier New', monospace; letter-spacing: 0.06em;
+    }
+    .accel-note {
+      font-size: 11px; color: #3aaa6e88;
+      letter-spacing: 0.06em; font-family: 'Courier New', monospace;
+      padding-top: 2px;
+    }
+
+    /* ── Font selector ── */
+    .font-row { display: flex; align-items: center; gap: 14px; }
+    .font-options {
+      display: flex; flex-wrap: wrap; gap: 6px; flex: 1;
+    }
+    .font-btn {
+      padding: 5px 11px;
+      border-radius: 6px;
+      border: 0.5px solid var(--border);
+      background: var(--btn-bg);
+      color: var(--muted);
+      font-size: 11px;
+      cursor: pointer;
+      transition: background 0.12s, color 0.12s, border-color 0.12s, transform 0.08s;
+      letter-spacing: 0.04em;
+      white-space: nowrap;
+    }
+    .font-btn:hover { background: var(--btn-hover); color: var(--text); }
+    .font-btn:active { transform: scale(0.97); }
+    .font-btn.active {
+      background: var(--accent-dim);
+      border-color: var(--accent);
+      color: var(--text);
+    }
+
+    /* ── Divider ── */
+    .divider { height: 0.5px; background: var(--border); margin: 2px 0; }
+
+    /* ── Textarea ── */
+    textarea {
+      width: 100%;
+      min-height: 110px;
+      background: var(--surface);
+      border: 0.5px solid var(--border);
+      border-radius: 10px;
+      padding: 12px 14px;
+      font-size: 13px;
+      font-family: 'Courier New', monospace;
+      color: var(--text);
+      resize: vertical;
+      line-height: 1.7;
+      outline: none;
+      transition: border-color 0.15s;
+    }
+    textarea:focus { border-color: #444; }
+    textarea::placeholder { color: var(--muted); }
+    .word-count {
+      font-size: 11px; color: var(--muted);
+      text-align: right; margin-top: 5px;
+      letter-spacing: 0.06em; font-family: 'Courier New', monospace;
+    }
+
+    /* ── Buttons ── */
+    .btn-row { display: flex; gap: 8px; flex-wrap: wrap; }
+    button {
+      padding: 9px 20px;
+      border-radius: 8px;
+      border: 0.5px solid var(--border);
+      background: var(--btn-bg);
+      color: var(--text);
+      font-size: 12px;
+      font-family: 'Courier New', monospace;
+      letter-spacing: 0.1em;
+      cursor: pointer;
+      transition: background 0.12s, transform 0.08s;
+      text-transform: uppercase;
+    }
+    button:hover { background: var(--btn-hover); }
+    button:active { transform: scale(0.97); }
+    #btn-play {
+      background: var(--accent); color: #fff;
+      border-color: var(--accent); min-width: 100px; font-weight: 700;
+    }
+    #btn-play:hover { background: var(--accent-hover); border-color: var(--accent-hover); }
+    #btn-play.paused {
+      background: transparent; color: var(--accent); border-color: var(--accent);
+    }
+
+    /* ── Tips ── */
+    .tips { margin-top: 2rem; display: flex; gap: 10px; flex-wrap: wrap; }
+    .tip {
+      font-size: 11px; color: var(--muted);
+      background: var(--surface); border: 0.5px solid var(--border);
+      border-radius: 6px; padding: 5px 10px; letter-spacing: 0.05em;
+      font-family: 'Courier New', monospace;
+    }
+    .tip strong { color: #888; font-weight: 700; }
+
+    /* ── Flash animation ── */
+    @keyframes flash-in {
+      from { opacity: 0.15; transform: scale(0.95); }
+      to   { opacity: 1;   transform: scale(1); }
+    }
+    .flash { animation: flash-in 0.07s ease-out forwards; }
+  </style>
+</head>
+<body>
+<div class="app">
+
+  <!-- Header -->
+  <div class="header">
+    <h1>Accelo<span>Reader</span></h1>
+    <p>Rapid Serial Visual Presentation · Speed Reading Engine</p>
+  </div>
+
+  <!-- Stage -->
+  <div id="stage">
+    <div id="wpm-badge">— WPM</div>
+    <div id="accel-indicator">⚡ — WPM</div>
+    <div id="counter">0 / 0</div>
+    <div id="focus-guide"></div>
+    <div id="word-display"><span id="idle-msg">PASTE TEXT &amp; HIT PLAY</span></div>
+    <div id="progress-bar"></div>
+    <div id="accel-bar"></div>
+  </div>
+
+  <!-- Controls -->
+  <div class="controls">
+
+    <!-- Speed -->
+    <div class="control-row" id="speed-row">
+      <span class="lbl">Speed</span>
+      <input type="range" id="speed-slider" min="60" max="1000" value="300" step="10">
+      <span class="val" id="speed-out">300 WPM</span>
+    </div>
+
+    <!-- Chunk -->
+    <div class="control-row">
+      <span class="lbl">Chunk</span>
+      <input type="range" id="chunk-slider" min="1" max="3" value="1" step="1">
+      <span class="val" id="chunk-out">1 word</span>
+    </div>
+
+    <div class="divider"></div>
+
+    <!-- Acceleration toggle -->
+    <div class="accel-toggle-row">
+      <span class="lbl">Acceleration</span>
+      <div class="toggle-wrap">
+        <label class="switch">
+          <input type="checkbox" id="accel-toggle">
+          <span class="slider-sw"></span>
+        </label>
+        <span class="toggle-label" id="accel-label">OFF</span>
+      </div>
+    </div>
+
+    <!-- Acceleration panel -->
+    <div class="accel-panel" id="accel-panel">
+      <div class="accel-row">
+        <span class="accel-lbl">Start WPM</span>
+        <input type="range" id="accel-min" class="green-thumb" min="60" max="900" value="150" step="10">
+        <span class="accel-val" id="accel-min-out">150 WPM</span>
+      </div>
+      <div class="accel-row">
+        <span class="accel-lbl">End WPM</span>
+        <input type="range" id="accel-max" class="green-thumb" min="100" max="1000" value="500" step="10">
+        <span class="accel-val" id="accel-max-out">500 WPM</span>
+      </div>
+      <div class="accel-note">Speed gradually ramps from Start → End WPM across the text.</div>
+    </div>
+
+    <div class="divider"></div>
+
+    <!-- Font selector -->
+    <div class="font-row">
+      <span class="lbl">Font</span>
+      <div class="font-options" id="font-options">
+        <button class="font-btn active" data-font="'Courier New', Courier, monospace" style="font-family:'Courier New',monospace">Mono</button>
+        <button class="font-btn" data-font="'Lexend', sans-serif" style="font-family:'Lexend',sans-serif">Lexend</button>
+        <button class="font-btn" data-font="Verdana, Geneva, sans-serif" style="font-family:Verdana,sans-serif">Verdana</button>
+        <button class="font-btn" data-font="Georgia, 'Times New Roman', serif" style="font-family:Georgia,serif">Georgia</button>
+        <button class="font-btn" data-font="'Atkinson Hyperlegible', sans-serif" style="font-family:'Atkinson Hyperlegible',sans-serif">Atkinson</button>
+        <button class="font-btn" data-font="'Bookerly', Georgia, serif" style="font-family:'Bookerly',Georgia,serif">Bookerly</button>
+        <button class="font-btn" data-font="'Roboto', sans-serif" style="font-family:'Roboto',sans-serif">Roboto</button>
+      </div>
+    </div>
+
+    <div class="divider"></div>
+
+    <!-- Textarea -->
+    <div>
+      <textarea id="text-input" placeholder="Paste your text here…"></textarea>
+      <div class="word-count" id="word-count">0 words</div>
+    </div>
+
+    <!-- Buttons -->
+    <div class="btn-row">
+      <button id="btn-play">▶ Play</button>
+      <button id="btn-pause">⏸ Pause</button>
+      <button id="btn-stop">■ Stop</button>
+      <button id="btn-restart">↺ Restart</button>
+    </div>
+
+  </div>
+
+  <!-- Tips -->
+  <div class="tips">
+    <div class="tip"><strong>TIP</strong> Red letter = focal point</div>
+    <div class="tip"><strong>TIP</strong> Accel: build stamina over time</div>
+    <div class="tip"><strong>TIP</strong> Chunk 2–3 at high speeds</div>
+    <div class="tip"><strong>SPACE</strong> pause / resume</div>
+    <div class="tip"><strong>ESC</strong> stop · <strong>R</strong> restart</div>
+  </div>
+
+</div>
+
+<script>
+  /* ── Element refs ── */
+  const wordEl       = document.getElementById('word-display');
+  const progressEl   = document.getElementById('progress-bar');
+  const accelBarEl   = document.getElementById('accel-bar');
+  const counterEl    = document.getElementById('counter');
+  const wpmBadge     = document.getElementById('wpm-badge');
+  const accelInd     = document.getElementById('accel-indicator');
+  const speedSlider  = document.getElementById('speed-slider');
+  const speedOut     = document.getElementById('speed-out');
+  const chunkSlider  = document.getElementById('chunk-slider');
+  const chunkOut     = document.getElementById('chunk-out');
+  const accelToggle  = document.getElementById('accel-toggle');
+  const accelLabel   = document.getElementById('accel-label');
+  const accelPanel   = document.getElementById('accel-panel');
+  const accelMin     = document.getElementById('accel-min');
+  const accelMax     = document.getElementById('accel-max');
+  const accelMinOut  = document.getElementById('accel-min-out');
+  const accelMaxOut  = document.getElementById('accel-max-out');
+  const speedRow     = document.getElementById('speed-row');
+  const textInput    = document.getElementById('text-input');
+  const wordCount    = document.getElementById('word-count');
+  const focusGuide   = document.getElementById('focus-guide');
+  const btnPlay      = document.getElementById('btn-play');
+  const btnPause     = document.getElementById('btn-pause');
+  const btnStop      = document.getElementById('btn-stop');
+  const btnRestart   = document.getElementById('btn-restart');
+
+  /* ── State ── */
+  let words   = [];
+  let idx     = 0;
+  let running = false;
+  let paused  = false;
+  let timer   = null;      /* setTimeout handle */
+
+  /* ── Current font ── */
+  let currentFont = "'Courier New', Courier, monospace";
+
+  /* ── Highlight middle letter ── */
+  function hl(str) {
+    if (!str) return '';
+    const m = Math.floor(str.length / 2);
+    return str.slice(0, m) + '<span class="hl">' + str[m] + '</span>' + str.slice(m + 1);
+  }
+
+  /* ── Get current WPM (static or accelerated) ── */
+  function getCurrentWPM() {
+    if (!accelToggle.checked || words.length === 0) {
+      return parseInt(speedSlider.value);
+    }
+    const t   = Math.min(idx / Math.max(words.length - 1, 1), 1);
+    const lo  = parseInt(accelMin.value);
+    const hi  = parseInt(accelMax.value);
+    return Math.round(lo + (hi - lo) * t);
+  }
+
+  /* ── Get interval for next word ── */
+  function getInterval(wpm) {
+    const chunk = parseInt(chunkSlider.value);
+    return Math.round((60000 / wpm) * chunk);
+  }
+
+  /* ── Show one chunk, then schedule next via setTimeout ── */
+  function showChunk() {
+    if (!running || paused) return;
+    if (idx >= words.length) { stop(false); return; }
+
+    const chunk = parseInt(chunkSlider.value);
+    const slice = words.slice(idx, idx + chunk);
+    idx += chunk;
+
+    /* Flash animation */
+    wordEl.classList.remove('flash');
+    void wordEl.offsetWidth;
+    wordEl.classList.add('flash');
+
+    if (chunk === 1) {
+      wordEl.innerHTML = hl(slice[0]);
+    } else {
+      wordEl.innerHTML = slice.map(w => hl(w)).join('&nbsp;&nbsp;');
+    }
+
+    /* Progress */
+    const pct = Math.min(100, Math.round((idx / words.length) * 100));
+    progressEl.style.width = pct + '%';
+    counterEl.textContent  = Math.min(idx, words.length) + ' / ' + words.length;
+
+    /* WPM badge */
+    const wpm = getCurrentWPM();
+    if (accelToggle.checked) {
+      accelInd.style.display = 'block';
+      wpmBadge.style.display = 'none';
+      accelInd.textContent   = '⚡ ' + wpm + ' WPM';
+      /* Green bar shows acceleration progress */
+      const aPct = parseInt(accelMin.value) === parseInt(accelMax.value) ? 100
+        : Math.round(((wpm - parseInt(accelMin.value)) / (parseInt(accelMax.value) - parseInt(accelMin.value))) * 100);
+      accelBarEl.style.width   = Math.min(aPct, 100) + '%';
+      accelBarEl.style.opacity = '1';
+    } else {
+      accelInd.style.display = 'none';
+      wpmBadge.style.display = 'block';
+      wpmBadge.textContent   = wpm + ' WPM';
+    }
+
+    /* Schedule next */
+    timer = setTimeout(showChunk, getInterval(wpm));
+  }
+
+  /* ── PLAY / RESUME ── */
+  function play() {
+    const raw = textInput.value.trim();
+    if (!raw) return;
+
+    if (paused && running) {
+      paused = false;
+      btnPlay.textContent = '▶ Play';
+      btnPlay.classList.remove('paused');
+      showChunk();
+      return;
+    }
+
+    stopInternal();
+    words   = raw.split(/\s+/).filter(Boolean);
+    idx     = 0;
+    running = true;
+    paused  = false;
+    showChunk();
+  }
+
+  /* ── PAUSE ── */
+  function pause() {
+    if (!running || paused) return;
+    paused = true;
+    clearTimeout(timer);
+    btnPlay.textContent = '▶ Resume';
+    btnPlay.classList.add('paused');
+  }
+
+  /* ── Internal stop (reset state, no UI reset unless asked) ── */
+  function stopInternal() {
+    clearTimeout(timer);
+    running = false;
+    paused  = false;
+    idx     = 0;
+    words   = [];
+    btnPlay.textContent = '▶ Play';
+    btnPlay.classList.remove('paused');
+  }
+
+  /* ── STOP (full UI reset) ── */
+  function stop(clearScreen) {
+    stopInternal();
+    if (clearScreen !== false) {
+      wordEl.innerHTML         = '<span id="idle-msg">PASTE TEXT &amp; HIT PLAY</span>';
+      progressEl.style.width   = '0%';
+      accelBarEl.style.width   = '0%';
+      accelBarEl.style.opacity = '0';
+      counterEl.textContent    = '0 / 0';
+      wpmBadge.textContent     = '— WPM';
+      wpmBadge.style.display   = 'block';
+      accelInd.style.display   = 'none';
+      focusGuide.style.display = 'none';
+    }
+  }
+
+  /* ── RESTART ── */
+  function restart() { stop(true); play(); }
+
+  /* ── Acceleration toggle ── */
+  accelToggle.addEventListener('change', () => {
+    const on = accelToggle.checked;
+    accelLabel.textContent = on ? 'ON' : 'OFF';
+    accelLabel.classList.toggle('on', on);
+    accelPanel.classList.toggle('visible', on);
+    speedRow.style.opacity = on ? '0.35' : '1';
+    speedRow.style.pointerEvents = on ? 'none' : '';
+    accelBarEl.style.opacity = on ? '1' : '0';
+  });
+
+  /* ── Accel slider guards: min can't exceed max-50 ── */
+  accelMin.addEventListener('input', () => {
+    let v = parseInt(accelMin.value);
+    const hi = parseInt(accelMax.value);
+    if (v >= hi) { v = hi - 50; accelMin.value = v; }
+    accelMinOut.textContent = v + ' WPM';
+  });
+  accelMax.addEventListener('input', () => {
+    let v = parseInt(accelMax.value);
+    const lo = parseInt(accelMin.value);
+    if (v <= lo) { v = lo + 50; accelMax.value = v; }
+    accelMaxOut.textContent = v + ' WPM';
+  });
+
+  /* ── Speed slider ── */
+  speedSlider.addEventListener('input', () => {
+    const v = parseInt(speedSlider.value);
+    speedOut.textContent = v + ' WPM';
+    wpmBadge.textContent = v + ' WPM';
+  });
+
+  /* ── Chunk slider ── */
+  chunkSlider.addEventListener('input', () => {
+    const v = parseInt(chunkSlider.value);
+    chunkOut.textContent = v === 1 ? '1 word' : v + ' words';
+  });
+
+  /* ── Live word count ── */
+  textInput.addEventListener('input', () => {
+    const w = textInput.value.trim().split(/\s+/).filter(Boolean).length;
+    wordCount.textContent = (textInput.value.trim() ? w : 0) + ' words';
+  });
+
+  /* ── Font picker ── */
+  document.getElementById('font-options').addEventListener('click', (e) => {
+    const btn = e.target.closest('.font-btn');
+    if (!btn) return;
+    document.querySelectorAll('.font-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    currentFont = btn.dataset.font;
+    wordEl.style.fontFamily = currentFont;
+    document.documentElement.style.setProperty('--font-display', currentFont);
+  });
+
+  /* ── Button listeners ── */
+  btnPlay.addEventListener('click', play);
+  btnPause.addEventListener('click', () => { if (paused) play(); else pause(); });
+  btnStop.addEventListener('click', () => stop(true));
+  btnRestart.addEventListener('click', restart);
+
+  /* ── Keyboard shortcuts ── */
+  document.addEventListener('keydown', (e) => {
+    if (e.target === textInput) return;
+    if (e.code === 'Space') {
+      e.preventDefault();
+      if (!running) play();
+      else if (paused) play();
+      else pause();
+    }
+    if (e.code === 'Escape') stop(true);
+    if (e.code === 'KeyR' && !e.ctrlKey && !e.metaKey) restart();
+  });
+</script>
+</body>
+</html>
